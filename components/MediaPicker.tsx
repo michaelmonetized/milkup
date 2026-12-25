@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { ConvexProvider, ConvexReactClient, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useState } from "react";
 import { X } from "lucide-react";
@@ -20,6 +20,93 @@ interface MediaPickerProps {
   onSelect: (url: string, type: "image" | "video") => void;
 }
 
+let convexClient: ConvexReactClient | null = null;
+
+function getConvexClient(): ConvexReactClient | null {
+  const url = process.env.NEXT_PUBLIC_CONVEX_URL;
+  if (!url || url === "https://your-deployment.convex.cloud") {
+    return null;
+  }
+  if (!convexClient) {
+    convexClient = new ConvexReactClient(url);
+  }
+  return convexClient;
+}
+
+function MediaThumbnail({ url, type }: { url: string; type: string }) {
+  if (type === "video") {
+    return (
+      <video
+        src={url}
+        className="w-full h-20 object-cover rounded"
+        preload="metadata"
+      />
+    );
+  }
+  return (
+    <img
+      src={url}
+      alt="media"
+      loading="lazy"
+      decoding="async"
+      className="w-full h-20 object-cover rounded"
+    />
+  );
+}
+
+function MediaGrid({
+  items,
+  onSelectItem,
+}: {
+  items: Media[];
+  onSelectItem: (url: string, type: string) => void;
+}) {
+  if (items.length === 0) {
+    return (
+      <div className="text-center py-8 text-slate-400">
+        No media found. Upload some first!
+      </div>
+    );
+  }
+
+  return (
+    <div className="media-grid">
+      {items.map((media: Media) => (
+        <div
+          key={media._id}
+          onClick={() => onSelectItem(media.url, media.type)}
+          className="media-item"
+        >
+          <MediaThumbnail url={media.url} type={media.type} />
+          <p className="media-filename">{media.filename}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ConvexMediaGrid({
+  selectedType,
+  onSelectItem,
+}: {
+  selectedType: "all" | "image" | "video";
+  onSelectItem: (url: string, type: string) => void;
+}) {
+  const allMedia = useQuery(
+    api.media.listMedia,
+    selectedType === "all" ? {} : "skip"
+  ) as Media[] | undefined;
+
+  const typedMedia = useQuery(
+    api.media.listMediaByType,
+    selectedType === "all" ? "skip" : { type: selectedType }
+  ) as Media[] | undefined;
+
+  const items = (selectedType === "all" ? allMedia : typedMedia) ?? [];
+
+  return <MediaGrid items={items} onSelectItem={onSelectItem} />;
+}
+
 export default function MediaPicker({
   isOpen,
   onClose,
@@ -29,36 +116,15 @@ export default function MediaPicker({
     "all"
   );
 
-  // Fetch all media from Convex
-  const allMedia = (useQuery(api.media.listMedia) ?? []) as Media[];
-
-  const filteredMedia = allMedia.filter((m: Media) => {
-    if (selectedType === "all") return true;
-    return m.type === selectedType;
-  });
-
   if (!isOpen) return null;
+
+  const client = getConvexClient();
 
   const handleSelect = (url: string, type: string) => {
     const mediaType =
       type === "video" ? ("video" as const) : ("image" as const);
     onSelect(url, mediaType);
     onClose();
-  };
-
-  const getThumbnail = (url: string, type: string) => {
-    if (type === "video") {
-      return (
-        <video
-          src={url}
-          className="w-full h-20 object-cover rounded"
-          preload="metadata"
-        />
-      );
-    }
-    return (
-      <img src={url} alt="media" className="w-full h-20 object-cover rounded" />
-    );
   };
 
   return (
@@ -107,23 +173,15 @@ export default function MediaPicker({
           </button>
         </div>
 
-        {filteredMedia.length === 0 ? (
-          <div className="text-center py-8 text-slate-400">
-            No media found. Upload some first!
-          </div>
+        {client ? (
+          <ConvexProvider client={client}>
+            <ConvexMediaGrid
+              selectedType={selectedType}
+              onSelectItem={handleSelect}
+            />
+          </ConvexProvider>
         ) : (
-          <div className="media-grid">
-            {filteredMedia.map((media: Media) => (
-              <div
-                key={media._id}
-                onClick={() => handleSelect(media.url, media.type)}
-                className="media-item"
-              >
-                {getThumbnail(media.url, media.type)}
-                <p className="media-filename">{media.filename}</p>
-              </div>
-            ))}
-          </div>
+          <MediaGrid items={[]} onSelectItem={handleSelect} />
         )}
       </div>
     </div>

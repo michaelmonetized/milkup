@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import MediaPicker from "./MediaPicker";
+import { useCallback, useState } from "react";
+import dynamic from "next/dynamic";
 import { RichEditor } from "./RichEditor";
 import { Save } from "lucide-react";
+
+const MediaPicker = dynamic(() => import("./MediaPicker"), { ssr: false });
 
 export default function EditorPage() {
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
@@ -11,14 +13,22 @@ export default function EditorPage() {
     "# Welcome to Milkup\n\nStart editing or insert media using the toolbar above."
   );
 
-  const handleMediaSelect = (url: string, type: "image" | "video") => {
+  const handleOpenMediaPicker = useCallback(() => {
+    setIsMediaPickerOpen(true);
+  }, []);
+
+  const handleCloseMediaPicker = useCallback(() => {
+    setIsMediaPickerOpen(false);
+  }, []);
+
+  const handleMediaSelect = useCallback((url: string, type: "image" | "video") => {
     // Insert markdown
     if (type === "video") {
       setMarkdown((prev) => prev + `\n\n![Video](${url})\n`);
     } else {
       setMarkdown((prev) => prev + `\n\n![Image](${url})\n`);
     }
-  };
+  }, []);
 
   const handleSaveDraft = () => {
     // Save to localStorage
@@ -47,7 +57,7 @@ export default function EditorPage() {
         {/* Controls */}
         <div className="flex gap-3 mb-6 flex-wrap">
           <button
-            onClick={() => setIsMediaPickerOpen(true)}
+            onClick={handleOpenMediaPicker}
             className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded transition"
           >
             Insert Media
@@ -77,7 +87,7 @@ export default function EditorPage() {
             <RichEditor
               markdown={markdown}
               onChange={setMarkdown}
-              onInsertMedia={() => setIsMediaPickerOpen(true)}
+              onInsertMedia={handleOpenMediaPicker}
             />
           </div>
 
@@ -103,12 +113,14 @@ export default function EditorPage() {
         </div>
       </div>
 
-      {/* Media Picker Modal */}
-      <MediaPicker
-        isOpen={isMediaPickerOpen}
-        onClose={() => setIsMediaPickerOpen(false)}
-        onSelect={handleMediaSelect}
-      />
+      {/* Media Picker Modal (lazy-loaded & mounted only while open) */}
+      {isMediaPickerOpen && (
+        <MediaPicker
+          isOpen={isMediaPickerOpen}
+          onClose={handleCloseMediaPicker}
+          onSelect={handleMediaSelect}
+        />
+      )}
     </div>
   );
 }

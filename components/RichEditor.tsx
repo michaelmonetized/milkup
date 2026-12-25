@@ -19,6 +19,7 @@ export function RichEditor({
   onInsertMedia,
 }: RichEditorProps) {
   const editor = useEditor({
+    immediatelyRender: false,
     extensions: [
       StarterKit.configure({
         codeBlock: {
