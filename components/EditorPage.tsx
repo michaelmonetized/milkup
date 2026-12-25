@@ -1,17 +1,19 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { RichEditor } from "./RichEditor";
 import { Save } from "lucide-react";
 
 const MediaPicker = dynamic(() => import("./MediaPicker"), { ssr: false });
 
+const INITIAL_MARKDOWN =
+  "# Welcome to Milkup\n\nStart editing or insert media using the toolbar above.";
+
 export default function EditorPage() {
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
-  const [markdown, setMarkdown] = useState(
-    "# Welcome to Milkup\n\nStart editing or insert media using the toolbar above."
-  );
+  const [markdown, setMarkdown] = useState(INITIAL_MARKDOWN);
+  const flushEditorRef = useRef<(() => string | null) | null>(null);
 
   const handleOpenMediaPicker = useCallback(() => {
     setIsMediaPickerOpen(true);
@@ -31,8 +33,9 @@ export default function EditorPage() {
   }, []);
 
   const handleSaveDraft = () => {
-    // Save to localStorage
-    localStorage.setItem("milkup_draft", markdown);
+    // Flush any pending debounced editor sync before saving
+    const latest = flushEditorRef.current?.() ?? markdown;
+    localStorage.setItem("milkup_draft", latest);
     alert("Draft saved locally!");
   };
 
@@ -85,9 +88,10 @@ export default function EditorPage() {
           <div>
             <h2 className="text-lg font-semibold mb-3">✏️ Editor</h2>
             <RichEditor
-              markdown={markdown}
+              markdown={INITIAL_MARKDOWN}
               onChange={setMarkdown}
               onInsertMedia={handleOpenMediaPicker}
+              flushRef={flushEditorRef}
             />
           </div>
 
