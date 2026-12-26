@@ -17,6 +17,11 @@ dist/
 # Misc
 .DS_Store
 *.pem
+*.key
+*.cert
+*.tsbuildinfo
+.cache/
+.vercel/
 
 # Debug
 npm-debug.log*
@@ -25,8 +30,8 @@ yarn-error.log*
 
 # Local env files
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.local.example
 
 # IDE
 .vscode/
