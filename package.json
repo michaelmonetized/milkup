@@ -7,7 +7,9 @@
     "build": "NEXT_TELEMETRY_DISABLED=1 tsgo --noEmit && NEXT_TELEMETRY_DISABLED=1 SKIP_NEXT_TYPECHECK=1 next build",
     "start": "next start",
     "lint": "oxlint",
-    "typecheck": "tsgo --noEmit"
+    "typecheck": "tsgo --noEmit",
+    "test": "bun test",
+    "check": "bun run --parallel typecheck lint test"
   },
   "dependencies": {
     "@tiptap/core": "^3.20.5",
